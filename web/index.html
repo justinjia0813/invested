@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>长期账本</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f5ef;
+      --paper-deep: #f0eee7;
+      --ink: #171a17;
+      --muted: #6f746e;
+      --line: #d4d3ca;
+      --line-strong: #b8bbb2;
+      --sage: #466848;
+      --sage-soft: #e5ebe2;
+      --brick: #9b4438;
+      --brick-soft: #f1e4e0;
+      --focus: #315c39;
+      --shadow: 0 18px 50px rgb(23 26 23 / 12%);
+      --sidebar: 186px;
+      --rail: 254px;
+      font-family: "Songti SC", "Noto Serif CJK SC", "STSong", serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      background:
+        linear-gradient(90deg, transparent 0 31px, rgb(155 68 56 / 12%) 31px 32px, transparent 32px),
+        var(--paper);
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    button, input, select, textarea {
+      color: inherit;
+      font: 500 14px/1.35 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    button, select { cursor: pointer; }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: var(--sidebar) minmax(620px, 1fr) var(--rail);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 38px 20px;
+      border-right: 1px solid var(--line);
+      background: rgb(247 245 239 / 90%);
+    }
+
+    .brand {
+      margin: 0 10px 44px;
+      font-size: 27px;
+      font-weight: 700;
+      letter-spacing: .07em;
+    }
+
+    .nav {
+      display: grid;
+      gap: 10px;
+    }
+
+    .nav-button {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+      gap: 12px;
+      padding: 13px 12px;
+      border: 0;
+      border-radius: 2px;
+      background: transparent;
+      color: #333833;
+      text-align: left;
+    }
+
+    .nav-button::before {
+      position: absolute;
+      inset: 4px auto 4px -20px;
+      width: 4px;
+      background: var(--sage);
+      border-radius: 0 2px 2px 0;
+      content: "";
+      opacity: 0;
+    }
+
+    .nav-button:hover { background: #ebe9e1; }
+    .nav-button.active { background: #e6e6dc; color: var(--sage); }
+    .nav-button.active::before { opacity: 1; }
+
+    .nav-icon {
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.6;
+    }
+
+    .sidebar-foot {
+      position: absolute;
+      right: 20px;
+      bottom: 30px;
+      left: 20px;
+      color: var(--muted);
+      font: 12px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    }
+
+    .export-link {
+      display: inline-flex;
+      margin-top: 10px;
+      color: var(--sage);
+      text-decoration: none;
+      border-bottom: 1px solid currentColor;
+    }
+
+    .workspace {
+      min-width: 0;
+      padding: 40px 28px 70px;
+    }
+
+    .page-header {
+      min-height: 58px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 26px;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 6px; font-size: 31px; line-height: 1.2; letter-spacing: .025em; }
+    h2 { font-size: 20px; line-height: 1.3; }
+    h3 { font-size: 16px; line-height: 1.4; }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font: 13px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    }
+
+    .button {
+      min-height: 40px;
+      padding: 9px 17px;
+      border: 1px solid var(--sage);
+      border-radius: 2px;
+      background: transparent;
+      color: var(--sage);
+      font-weight: 650;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+
+    .button:hover { background: var(--sage-soft); }
+    .button.primary { background: var(--sage); color: #fff; }
+    .button.primary:hover { background: #38583c; }
+    .button.danger { border-color: var(--brick); color: var(--brick); }
+    .button.small { min-height: 31px; padding: 5px 10px; font-size: 12px; }
+    .text-button { border: 0; background: transparent; color: var(--sage); padding: 3px 0; }
+    .text-button:hover { text-decoration: underline; }
+
+    .summary-band {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      margin-bottom: 25px;
+      border: 1px solid var(--line);
+      background: rgb(255 255 255 / 18%);
+    }
+
+    .summary-item {
+      min-height: 112px;
+      display: grid;
+      align-content: center;
+      gap: 9px;
+      padding: 20px 24px;
+      border-right: 1px solid var(--line);
+    }
+
+    .summary-item:last-child { border-right: 0; }
+    .summary-label { color: #4f554f; }
+    .summary-value { font-size: 22px; font-variant-numeric: tabular-nums; }
+    .summary-value.multi { display: grid; gap: 3px; font-size: 16px; }
+    .summary-value.attention { color: var(--brick); }
+
+    .section-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 13px;
+      border-bottom: 1px solid var(--line-strong);
+    }
+
+    .section-line h2 { margin: 0; }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--line);
+    }
+
+    table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: #525852;
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover { background: rgb(70 104 72 / 4%); }
+    tbody tr:last-child td { border-bottom: 0; }
+    td.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .asset-name { display: block; font-family: var(--font-serif, "Songti SC", serif); font-size: 15px; }
+    .minor { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .positive { color: var(--sage); }
+    .negative { color: var(--brick); }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #4f554f;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .status::before {
+      width: 3px;
+      height: 15px;
+      background: var(--line-strong);
+      content: "";
+    }
+
+    .status.supported::before { background: var(--sage); }
+    .status.weakened::before, .status.refuted::before, .status.overdue::before { background: var(--brick); }
+
+    .empty {
+      min-height: 360px;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: 50px 20px;
+      text-align: center;
+    }
+
+    .empty-mark {
+      width: 58px;
+      height: 58px;
+      margin-bottom: 22px;
+      fill: none;
+      stroke: #757a74;
+      stroke-width: 1.25;
+    }
+
+    .empty h2 { margin-bottom: 10px; font-size: 25px; }
+    .empty p { max-width: 420px; margin-bottom: 25px; color: var(--muted); line-height: 1.7; }
+
+    .recent { margin-top: 34px; }
+
+    .timeline {
+      display: grid;
+      gap: 0;
+      margin: 16px 0 0 5px;
+      padding-left: 22px;
+      border-left: 1px solid var(--line-strong);
+      list-style: none;
+    }
+
+    .timeline li {
+      position: relative;
+      min-height: 58px;
+      padding: 0 0 19px 12px;
+    }
+
+    .timeline li::before {
+      position: absolute;
+      top: 5px;
+      left: -27px;
+      width: 7px;
+      height: 7px;
+      border: 1px solid #687068;
+      border-radius: 50%;
+      background: var(--paper);
+      content: "";
+    }
+
+    .timeline-title { font-size: 13px; }
+    .timeline-meta { margin-top: 5px; color: var(--muted); font: 11px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; }
+
+    .rail {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 144px 26px 34px;
+      overflow-y: auto;
+      border-left: 1px solid var(--line);
+      background: rgb(247 245 239 / 76%);
+    }
+
+    .rail h2 {
+      margin-bottom: 11px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+      font-size: 17px;
+    }
+
+    .due-list { display: grid; gap: 0; }
+
+    .due-item {
+      padding: 15px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .due-date {
+      margin-bottom: 7px;
+      color: var(--brick);
+      font: 11px/1.3 -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .due-title { margin-bottom: 5px; line-height: 1.5; }
+
+    .rail-empty {
+      display: grid;
+      min-height: 180px;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .two-section { display: grid; gap: 36px; }
+
+    .thesis-text {
+      min-width: 260px;
+      max-width: 460px;
+      line-height: 1.6;
+    }
+
+    .falsifier {
+      margin-top: 7px;
+      color: var(--brick);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .inline-select {
+      width: 112px;
+      padding: 5px 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 2px;
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .source-link {
+      color: var(--sage);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    dialog.drawer {
+      width: min(440px, 100vw);
+      height: 100vh;
+      max-width: none;
+      max-height: none;
+      margin: 0 0 0 auto;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      background: #fbfaf7;
+      box-shadow: var(--shadow);
+    }
+
+    dialog.drawer::backdrop { background: rgb(23 26 23 / 24%); }
+
+    .drawer-shell { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 24px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .drawer-header h2 { margin: 0; font-size: 23px; }
+
+    .close-button {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      background: transparent;
+      font-size: 25px;
+      font-weight: 300;
+      line-height: 1;
+    }
+
+    .drawer-body { overflow-y: auto; }
+
+    .form {
+      min-height: 100%;
+      display: grid;
+      grid-template-rows: 1fr auto;
+    }
+
+    .form-fields { display: grid; gap: 17px; padding: 22px 24px 30px; align-content: start; }
+
+    .field { display: grid; gap: 7px; }
+    .field label, .fieldset-title { font-weight: 650; font-size: 13px; }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      border: 1px solid #cfd0ca;
+      border-radius: 2px;
+      background: #fff;
+      padding: 10px 11px;
+    }
+
+    .field textarea { min-height: 92px; resize: vertical; }
+    .field small { color: var(--muted); font: 11px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; }
+
+    .radio-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .radio-option:has(input:checked) { border-color: var(--sage); background: var(--sage-soft); }
+
+    .form-actions {
+      position: sticky;
+      bottom: 0;
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 12px;
+      padding: 18px 24px;
+      border-top: 1px solid var(--line);
+      background: #fbfaf7;
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 10;
+      max-width: 360px;
+      padding: 12px 16px;
+      border: 1px solid var(--sage);
+      background: #fbfaf7;
+      box-shadow: var(--shadow);
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      transform: translateY(130%);
+      transition: transform .18s ease;
+    }
+
+    .toast.show { transform: translateY(0); }
+    .toast.error { border-color: var(--brick); color: var(--brick); }
+
+    @media (max-width: 1100px) {
+      :root { --sidebar: 164px; }
+      .app { grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+      .rail {
+        position: static;
+        grid-column: 2;
+        height: auto;
+        padding: 0 28px 60px;
+        border-left: 0;
+      }
+      .rail h2 { margin-top: 0; }
+    }
+
+    @media (max-width: 760px) {
+      body { background: var(--paper); }
+      .app { display: block; }
+      .sidebar {
+        position: static;
+        width: auto;
+        height: auto;
+        padding: 18px 16px 10px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand { margin: 0 0 14px; font-size: 23px; }
+      .nav { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+      .nav-button { justify-content: center; padding: 10px 5px; font-size: 12px; }
+      .nav-button::before { inset: auto 8px -10px; width: auto; height: 3px; }
+      .nav-icon, .sidebar-foot { display: none; }
+      .workspace { padding: 26px 16px 50px; }
+      .page-header { min-height: auto; }
+      h1 { font-size: 27px; }
+      .summary-band { grid-template-columns: 1fr 1fr; }
+      .summary-item { min-height: 94px; border-bottom: 1px solid var(--line); }
+      .summary-item:nth-child(2) { border-right: 0; }
+      .summary-item:nth-child(n+3) { border-bottom: 0; }
+      .rail { padding: 0 16px 50px; }
+      dialog.drawer { width: 100vw; }
+      .radio-row { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">长期账本</div>
+      <nav class="nav" aria-label="主要导航">
+        <button class="nav-button active" data-view="portfolio">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16v13H4zM7 6.5V4h7l2 2.5"/></svg>
+          投资组合
+        </button>
+        <button class="nav-button" data-view="theses">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3V21H6zM15 3.5V7h3M9 11h6M9 15h6"/></svg>
+          论点
+        </button>
+        <button class="nav-button" data-view="evidence">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8M9 3h6v4H9zM6 5h12v16H6zM9 12l2 2 4-5"/></svg>
+          证据
+        </button>
+        <button class="nav-button" data-view="reviews">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2-5.3M4 4v5h5M12 7v5l3 2"/></svg>
+          复盘
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        数据只保存在本机。
+        <br>
+        <a class="export-link" href="/api/export">导出完整备份</a>
+      </div>
+    </aside>
+
+    <main class="workspace" id="workspace" tabindex="-1"></main>
+    <aside class="rail" id="rail" aria-label="待核验事项"></aside>
+  </div>
+
+  <dialog class="drawer" id="drawer" aria-labelledby="drawer-title">
+    <div class="drawer-shell">
+      <header class="drawer-header">
+        <h2 id="drawer-title"></h2>
+        <button class="close-button" type="button" data-close-drawer aria-label="关闭">×</button>
+      </header>
+      <div class="drawer-body" id="drawer-body"></div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const state = {
+      view: "portfolio",
+      overview: { assets: [], totals: [], due: [], recent: [], pending_theses: 0, overdue: 0 },
+      theses: [],
+      evidence: [],
+      reviews: { reviews: [], snapshots: [] },
+    };
+
+    const labels = {
+      market: { primary: "一级市场", secondary: "二级市场" },
+      thesis: { unverified: "待核验", supported: "得到支持", weakened: "出现削弱", refuted: "已经证伪" },
+      source: {
+        official: "官方原始资料", regulatory: "监管披露", company: "公司主张",
+        media: "媒体报道", interview: "访谈记录", model: "模型估算"
+      },
+      grade: { A: "A · 强证据", B: "B · 较强证据", C: "C · 一般证据", D: "D · 弱证据" },
+      boundary: { fact: "已核事实", company_claim: "公司主张", inference: "模型推断", pending: "待核验" },
+      stance: { supports: "支持", contradicts: "反驳", neutral: "中性" },
+      decision: { hold: "持有", add: "增加敞口", reduce: "减少敞口", exit: "退出", wait: "等待" },
+    };
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, char => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]
+    ));
+    const today = () => new Date().toISOString().slice(0, 10);
+    const daysFromNow = (days) => {
+      const value = new Date();
+      value.setDate(value.getDate() + days);
+      return value.toISOString().slice(0, 10);
+    };
+    const formatDate = (value) => value ? new Intl.DateTimeFormat("zh-CN", {
+      year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date(`${value}T00:00:00`)) : "—";
+    const formatMoney = (value, currency) => value == null ? "—" : new Intl.NumberFormat("zh-CN", {
+      style: "currency", currency, maximumFractionDigits: 2
+    }).format(value);
+    const formatMoment = (value) => value ? new Intl.DateTimeFormat("zh-CN", {
+      month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+    }).format(new Date(value)) : "";
+
+    async function request(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "操作失败");
+      return payload;
+    }
+
+    async function loadAll() {
+      try {
+        [state.overview, state.theses, state.evidence, state.reviews] = await Promise.all([
+          request("/api/overview"),
+          request("/api/theses"),
+          request("/api/evidence"),
+          request("/api/reviews"),
+        ]);
+        render();
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    function toast(message, error = false) {
+      const node = $("#toast");
+      node.textContent = message;
+      node.classList.toggle("error", error);
+      node.classList.add("show");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => node.classList.remove("show"), 2600);
+    }
+
+    function pageHeader(title, subtitle, action = "") {
+      return `
+        <header class="page-header">
+          <div>
+            <h1>${title}</h1>
+            <p class="subtitle">${subtitle}</p>
+          </div>
+          ${action}
+        </header>`;
+    }
+
+    function totalValue(field) {
+      if (!state.overview.totals.length) return "—";
+      return `<span class="summary-value multi">${
+        state.overview.totals.map(item => `<span>${formatMoney(item[field], item.currency)}</span>`).join("")
+      }</span>`;
+    }
+
+    function thesisHealth(asset) {
+      if (asset.refuted_count) return ["refuted", "存在已证伪论点"];
+      if (asset.weakened_count) return ["weakened", "论点正在削弱"];
+      if (asset.supported_count === asset.thesis_count && asset.thesis_count) return ["supported", "当前得到支持"];
+      return ["unverified", `${asset.thesis_count || 0} 条待持续核验`];
+    }
+
+    function portfolioRows() {
+      return state.overview.assets.map(asset => {
+        const [healthClass, healthLabel] = thesisHealth(asset);
+        const difference = asset.current_value == null ? null : asset.current_value - asset.invested_cost;
+        const returnRate = difference == null || !asset.invested_cost
+          ? "—"
+          : `${difference >= 0 ? "+" : ""}${(difference / asset.invested_cost * 100).toFixed(1)}%`;
+        return `
+          <tr>
+            <td>
+              <span class="asset-name">${escapeHtml(asset.name)}</span>
+              <span class="minor">${escapeHtml(asset.position_text)}</span>
+            </td>
+            <td>${labels.market[asset.market_type]}</td>
+            <td class="numeric">${formatMoney(asset.invested_cost, asset.currency)}</td>
+            <td class="numeric">${formatMoney(asset.current_value, asset.currency)}</td>
+            <td class="numeric ${difference == null ? "" : difference >= 0 ? "positive" : "negative"}">${returnRate}</td>
+            <td><span class="status ${healthClass}">${healthLabel}</span></td>
+            <td>
+              ${formatDate(asset.next_review_date)}
+              <span class="minor">
+                <button class="text-button" data-action="snapshot" data-id="${asset.id}">更新估值</button>
+                ·
+                <button class="text-button" data-action="review" data-id="${asset.id}">记录复盘</button>
+              </span>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function renderPortfolio() {
+      const hasAssets = state.overview.assets.length > 0;
+      const tableOrEmpty = hasAssets ? `
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>标的</th><th>市场</th><th>成本</th><th>当前估值</th>
+              <th>回报</th><th>论点健康度</th><th>下次复核</th>
+            </tr></thead>
+            <tbody>${portfolioRows()}</tbody>
+          </table>
+        </div>` : `
+        <div class="empty">
+          <svg class="empty-mark" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M13 13c8-2 14 0 19 4v36c-5-4-11-6-19-4zM51 13c-8-2-14 0-19 4v36c5-4 11-6 19-4z"/>
+            <path d="M18 21h8M18 27h8M38 21h8M38 27h8"/>
+          </svg>
+          <h2>还没有资产</h2>
+          <p>从第一笔投资开始，建立可复核的投资记录。</p>
+          <button class="button" data-action="asset">记录第一笔投资</button>
+        </div>`;
+      const recent = state.overview.recent.length ? state.overview.recent.map(item => `
+        <li>
+          <div class="timeline-title">${escapeHtml(item.title)}</div>
+          <div class="timeline-meta">${escapeHtml(item.category)} · ${formatMoment(item.happened_at)}</div>
+        </li>`).join("") : `
+        <li>
+          <div class="timeline-title">暂无记录</div>
+          <div class="timeline-meta">当你记录资产、论点、证据或复盘时，最近更新将显示在这里。</div>
+        </li>`;
+
+      return `
+        ${pageHeader(
+          "投资组合",
+          "把每一笔投资连接到可证伪论点、证据与定期复盘。",
+          `<button class="button" data-action="asset">记录资产</button>`
+        )}
+        <section class="summary-band" aria-label="组合摘要">
+          <div class="summary-item"><span class="summary-label">累计投入</span>${totalValue("invested")}</div>
+          <div class="summary-item"><span class="summary-label">当前估值</span>${totalValue("current_value")}</div>
+          <div class="summary-item"><span class="summary-label">待核验论点</span><span class="summary-value">${state.overview.pending_theses}</span></div>
+          <div class="summary-item"><span class="summary-label">逾期复核</span><span class="summary-value ${state.overview.overdue ? "attention" : ""}">${state.overview.overdue || "暂无"}</span></div>
+        </section>
+        <section>
+          <div class="section-line"><h2>全部资产</h2><span class="subtitle">${state.overview.assets.length} 个标的</span></div>
+          ${tableOrEmpty}
+        </section>
+        <section class="recent">
+          <div class="section-line"><h2>最近更新</h2></div>
+          <ul class="timeline">${recent}</ul>
+        </section>`;
+    }
+
+    function renderTheses() {
+      const body = state.theses.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>标的与论点</th><th>状态</th><th>证据</th><th>下次核验</th><th>更新</th></tr></thead>
+            <tbody>${state.theses.map(item => `
+              <tr>
+                <td class="thesis-text">
+                  <span class="asset-name">${escapeHtml(item.asset_name)}</span>
+                  ${escapeHtml(item.statement)}
+                  <div class="falsifier">失效条件：${escapeHtml(item.falsifier)}</div>
+                </td>
+                <td><span class="status ${item.status}">${labels.thesis[item.status]}</span></td>
+                <td>${item.evidence_count || 0} 条<span class="minor">支持 ${item.supports_count || 0} · 反驳 ${item.contradicts_count || 0}</span></td>
+                <td>${formatDate(item.next_check_date)}</td>
+                <td>
+                  <select class="inline-select" data-status-for="${item.id}" aria-label="更新论点状态">
+                    ${Object.entries(labels.thesis).map(([value, text]) =>
+                      `<option value="${value}" ${item.status === value ? "selected" : ""}>${text}</option>`
+                    ).join("")}
+                  </select>
+                  <button class="text-button" data-action="save-thesis-status" data-id="${item.id}">保存</button>
+                </td>
+              </tr>`).join("")}</tbody>
+          </table>
+        </div>` : emptySection("还没有论点", "记录资产时会自动建立第一条核心论点，也可以补充更多可证伪假设。", "记录论点", "thesis");
+      return `
+        ${pageHeader("论点", "每条论点都必须写清失效条件，并由证据更新其状态。",
+          `<button class="button" data-action="thesis">记录论点</button>`)}
+        <section>
+          <div class="section-line"><h2>论点台账</h2><span class="subtitle">${state.theses.length} 条</span></div>
+          ${body}
+        </section>`;
+    }
+
+    function renderEvidence() {
+      const body = state.evidence.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>证据</th><th>标的 / 论点</th><th>证据边界</th><th>作用</th><th>来源日期</th></tr></thead>
+            <tbody>${state.evidence.map(item => `
+              <tr>
+                <td>
+                  <span class="asset-name">${item.source_url
+                    ? `<a class="source-link" href="${escapeHtml(item.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(item.title)}</a>`
+                    : escapeHtml(item.title)}</span>
+                  <span class="minor">${labels.source[item.source_type]} · ${labels.grade[item.evidence_grade]}</span>
+                </td>
+                <td>
+                  ${escapeHtml(item.asset_name)}
+                  <span class="minor">${item.thesis_statement ? escapeHtml(item.thesis_statement) : "未绑定具体论点"}</span>
+                </td>
+                <td><span class="status ${item.boundary === "fact" ? "supported" : item.boundary === "pending" ? "weakened" : ""}">${labels.boundary[item.boundary]}</span></td>
+                <td class="${item.stance === "contradicts" ? "negative" : item.stance === "supports" ? "positive" : ""}">${labels.stance[item.stance]}</td>
+                <td>${formatDate(item.source_date)}</td>
+              </tr>`).join("")}</tbody>
+          </table>
+        </div>` : emptySection("还没有证据", "把原始来源、公司主张、模型推断和待核验信息分开记录。", "记录证据", "evidence");
+      return `
+        ${pageHeader("证据", "来源强度决定措辞强度；事实、主张与推断不能混在一起。",
+          `<button class="button" data-action="evidence">记录证据</button>`)}
+        <section>
+          <div class="section-line"><h2>证据账本</h2><span class="subtitle">${state.evidence.length} 条</span></div>
+          ${body}
+        </section>`;
+    }
+
+    function renderReviews() {
+      const reviewTable = state.reviews.reviews.length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>复盘日期</th><th>标的</th><th>判断</th><th>当时结论</th><th>下次复盘</th></tr></thead>
+          <tbody>${state.reviews.reviews.map(item => `
+            <tr>
+              <td>${formatDate(item.review_date)}</td>
+              <td>${escapeHtml(item.asset_name)}</td>
+              <td>${labels.decision[item.decision]}</td>
+              <td class="thesis-text">${escapeHtml(item.summary)}</td>
+              <td>${formatDate(item.next_review_date)}</td>
+            </tr>`).join("")}</tbody>
+        </table></div>` : `<p class="rail-empty">暂无复盘记录</p>`;
+      const snapshotTable = state.reviews.snapshots.length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>估值日期</th><th>标的</th><th>估值</th><th>依据</th></tr></thead>
+          <tbody>${state.reviews.snapshots.map(item => `
+            <tr>
+              <td>${formatDate(item.snapshot_date)}</td>
+              <td>${escapeHtml(item.asset_name)}</td>
+              <td class="numeric">${formatMoney(item.value, item.currency)}</td>
+              <td>${item.source_url
+                ? `<a class="source-link" href="${escapeHtml(item.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(item.basis)}</a>`
+                : escapeHtml(item.basis)}</td>
+            </tr>`).join("")}</tbody>
+        </table></div>` : `<p class="rail-empty">暂无估值记录</p>`;
+      return `
+        ${pageHeader("复盘", "冻结当时判断，定期比较论点、事实与投资表现。",
+          `<span><button class="button" data-action="snapshot">更新估值</button> <button class="button primary" data-action="review">记录复盘</button></span>`)}
+        <div class="two-section">
+          <section>
+            <div class="section-line"><h2>复盘记录</h2><span class="subtitle">${state.reviews.reviews.length} 次</span></div>
+            ${reviewTable}
+          </section>
+          <section>
+            <div class="section-line"><h2>估值轨迹</h2><span class="subtitle">${state.reviews.snapshots.length} 个时间点</span></div>
+            ${snapshotTable}
+          </section>
+        </div>`;
+    }
+
+    function emptySection(title, text, actionLabel, action) {
+      return `<div class="empty"><h2>${title}</h2><p>${text}</p><button class="button" data-action="${action}">${actionLabel}</button></div>`;
+    }
+
+    function renderRail() {
+      const content = state.overview.due.length ? `
+        <div class="due-list">${state.overview.due.map(item => `
+          <article class="due-item">
+            <div class="due-date">${item.due_date < today() ? "已逾期" : "截至"} ${formatDate(item.due_date)}</div>
+            <div class="due-title">${escapeHtml(item.asset_name)}</div>
+            <div class="minor">${escapeHtml(item.title)}</div>
+            <button class="text-button" data-action="${item.kind === "asset" ? "review" : "show-theses"}" data-id="${item.item_id}">处理</button>
+          </article>`).join("")}</div>` : `<div class="rail-empty">暂无待核验事项</div>`;
+      $("#rail").innerHTML = `<h2>本周待核验</h2>${content}`;
+    }
+
+    function render() {
+      $$(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.view === state.view));
+      const views = {
+        portfolio: renderPortfolio,
+        theses: renderTheses,
+        evidence: renderEvidence,
+        reviews: renderReviews,
+      };
+      $("#workspace").innerHTML = views[state.view]();
+      renderRail();
+    }
+
+    function requireAssets() {
+      if (state.overview.assets.length) return true;
+      toast("请先记录一项资产", true);
+      openAssetForm();
+      return false;
+    }
+
+    function assetOptions(selectedId = "") {
+      return state.overview.assets.map(asset =>
+        `<option value="${asset.id}" ${String(selectedId) === String(asset.id) ? "selected" : ""}>${escapeHtml(asset.name)}</option>`
+      ).join("");
+    }
+
+    function thesisOptions() {
+      return state.theses.map(item =>
+        `<option value="${item.id}" data-asset="${item.asset_id}">${escapeHtml(item.asset_name)} · ${escapeHtml(item.statement.slice(0, 30))}</option>`
+      ).join("");
+    }
+
+    function field(label, name, control, help = "") {
+      return `<div class="field"><label for="${name}">${label}</label>${control}${help ? `<small>${help}</small>` : ""}</div>`;
+    }
+
+    function formShell(endpoint, fields, submitLabel) {
+      return `
+        <form class="form" data-endpoint="${endpoint}">
+          <div class="form-fields">${fields}</div>
+          <div class="form-actions">
+            <button class="button" type="button" data-close-drawer>取消</button>
+            <button class="button primary" type="submit">${submitLabel}</button>
+          </div>
+        </form>`;
+    }
+
+    function openDrawer(title, html) {
+      $("#drawer-title").textContent = title;
+      $("#drawer-body").innerHTML = html;
+      $("#drawer").showModal();
+      setTimeout(() => $("input, select, textarea", $("#drawer-body"))?.focus(), 20);
+    }
+
+    function openAssetForm() {
+      const fields = `
+        ${field("标的名称", "name", `<input id="name" name="name" required maxlength="100" placeholder="输入标的名称">`)}
+        <fieldset class="field" style="border:0;padding:0;margin:0">
+          <legend class="fieldset-title">市场类型</legend>
+          <div class="radio-row">
+            <label class="radio-option"><input type="radio" name="market_type" value="primary" required> 一级市场</label>
+            <label class="radio-option"><input type="radio" name="market_type" value="secondary" checked> 二级市场</label>
+          </div>
+        </fieldset>
+        ${field("投资日期", "investment_date", `<input id="investment_date" name="investment_date" type="date" value="${today()}" required>`)}
+        ${field("币种", "currency", `<select id="currency" name="currency" required><option value="CNY">人民币</option><option value="USD">美元</option><option value="HKD">港币</option><option value="EUR">欧元</option><option value="JPY">日元</option></select>`)}
+        ${field("投入成本", "invested_cost", `<input id="invested_cost" name="invested_cost" type="number" min="0" step="0.01" required placeholder="输入金额">`)}
+        ${field("持有数量或股权比例", "position_text", `<input id="position_text" name="position_text" required maxlength="80" placeholder="例如：120 股或 2.3%">`)}
+        ${field("当前估值", "current_value", `<input id="current_value" name="current_value" type="number" min="0" step="0.01" placeholder="可以暂不填写">`, "一级市场请写明最近一轮、审慎估值或账面成本，并在后续估值记录中补充依据。")}
+        ${field("核心论点", "core_thesis", `<textarea id="core_thesis" name="core_thesis" required maxlength="1000" placeholder="支持本次投资的核心逻辑是什么？"></textarea>`)}
+        ${field("失效条件", "invalidation", `<textarea id="invalidation" name="invalidation" required maxlength="1000" placeholder="哪些可观察事实会使论点失效？"></textarea>`)}
+        ${field("首次复核日期", "next_review_date", `<input id="next_review_date" name="next_review_date" type="date" value="${daysFromNow(30)}" required>`)}
+      `;
+      openDrawer("记录资产", formShell("/api/assets", fields, "保存资产"));
+    }
+
+    function openThesisForm(selectedId = "") {
+      if (!requireAssets()) return;
+      const fields = `
+        ${field("所属标的", "asset_id", `<select id="asset_id" name="asset_id" required>${assetOptions(selectedId)}</select>`)}
+        ${field("论点", "statement", `<textarea id="statement" name="statement" required maxlength="1000" placeholder="写成可被事实支持或反驳的判断"></textarea>`)}
+        ${field("失效条件", "falsifier", `<textarea id="falsifier" name="falsifier" required maxlength="1000" placeholder="出现什么事实时，应承认这条论点错误？"></textarea>`)}
+        ${field("下次核验日期", "next_check_date", `<input id="next_check_date" name="next_check_date" type="date" value="${daysFromNow(30)}" required>`)}
+      `;
+      openDrawer("记录论点", formShell("/api/theses", fields, "保存论点"));
+    }
+
+    function openEvidenceForm(selectedId = "") {
+      if (!requireAssets()) return;
+      const fields = `
+        ${field("所属标的", "asset_id", `<select id="asset_id" name="asset_id" required>${assetOptions(selectedId)}</select>`)}
+        ${field("绑定论点", "thesis_id", `<select id="thesis_id" name="thesis_id"><option value="">不绑定具体论点</option>${thesisOptions()}</select>`)}
+        ${field("证据标题", "title", `<input id="title" name="title" required maxlength="200" placeholder="用一句话说明这条材料是什么">`)}
+        ${field("来源链接", "source_url", `<input id="source_url" name="source_url" type="url" placeholder="https://">`)}
+        ${field("来源日期", "source_date", `<input id="source_date" name="source_date" type="date" value="${today()}" required>`)}
+        ${field("来源类型", "source_type", `<select id="source_type" name="source_type" required><option value="official">官方原始资料</option><option value="regulatory">监管披露</option><option value="company">公司主张</option><option value="media">媒体报道</option><option value="interview">访谈记录</option><option value="model">模型估算</option></select>`)}
+        ${field("证据等级", "evidence_grade", `<select id="evidence_grade" name="evidence_grade" required><option value="A">A · 强证据</option><option value="B">B · 较强证据</option><option value="C">C · 一般证据</option><option value="D">D · 弱证据</option></select>`)}
+        ${field("证据边界", "boundary", `<select id="boundary" name="boundary" required><option value="fact">已核事实</option><option value="company_claim">公司主张</option><option value="inference">模型推断</option><option value="pending">待核验</option></select>`)}
+        ${field("对论点的作用", "stance", `<select id="stance" name="stance" required><option value="supports">支持</option><option value="contradicts">反驳</option><option value="neutral">中性</option></select>`)}
+        ${field("边界与备注", "note", `<textarea id="note" name="note" maxlength="1200" placeholder="记录适用范围、口径、冲突或缺口"></textarea>`)}
+      `;
+      openDrawer("记录证据", formShell("/api/evidence", fields, "保存证据"));
+    }
+
+    function openSnapshotForm(selectedId = "") {
+      if (!requireAssets()) return;
+      const fields = `
+        ${field("所属标的", "asset_id", `<select id="asset_id" name="asset_id" required>${assetOptions(selectedId)}</select>`)}
+        ${field("估值日期", "snapshot_date", `<input id="snapshot_date" name="snapshot_date" type="date" value="${today()}" required>`)}
+        ${field("当前估值", "value", `<input id="value" name="value" type="number" min="0" step="0.01" required placeholder="按该标的币种输入">`)}
+        ${field("估值依据", "basis", `<textarea id="basis" name="basis" required maxlength="1000" placeholder="收盘价、最近一轮融资、内部审慎估值或其他依据"></textarea>`)}
+        ${field("依据链接", "source_url", `<input id="source_url" name="source_url" type="url" placeholder="https://">`)}
+      `;
+      openDrawer("更新估值", formShell("/api/snapshots", fields, "保存估值"));
+    }
+
+    function openReviewForm(selectedId = "") {
+      if (!requireAssets()) return;
+      const fields = `
+        ${field("所属标的", "asset_id", `<select id="asset_id" name="asset_id" required>${assetOptions(selectedId)}</select>`)}
+        ${field("复盘日期", "review_date", `<input id="review_date" name="review_date" type="date" value="${today()}" required>`)}
+        ${field("当前判断", "decision", `<select id="decision" name="decision" required><option value="hold">持有</option><option value="add">增加敞口</option><option value="reduce">减少敞口</option><option value="exit">退出</option><option value="wait">等待</option></select>`)}
+        ${field("复盘结论", "summary", `<textarea id="summary" name="summary" required maxlength="1600" placeholder="论点发生了什么变化？哪些证据改变了判断？"></textarea>`)}
+        ${field("下次复盘日期", "next_review_date", `<input id="next_review_date" name="next_review_date" type="date" value="${daysFromNow(30)}" required>`)}
+      `;
+      openDrawer("记录复盘", formShell("/api/reviews", fields, "保存复盘"));
+    }
+
+    document.addEventListener("click", async event => {
+      const viewButton = event.target.closest("[data-view]");
+      if (viewButton) {
+        state.view = viewButton.dataset.view;
+        render();
+        $("#workspace").focus();
+        return;
+      }
+
+      if (event.target.closest("[data-close-drawer]")) {
+        $("#drawer").close();
+        return;
+      }
+
+      const actionButton = event.target.closest("[data-action]");
+      if (!actionButton) return;
+      const { action, id } = actionButton.dataset;
+      if (action === "asset") openAssetForm();
+      if (action === "thesis") openThesisForm(id);
+      if (action === "evidence") openEvidenceForm(id);
+      if (action === "snapshot") openSnapshotForm(id);
+      if (action === "review") openReviewForm(id);
+      if (action === "show-theses") { state.view = "theses"; render(); }
+      if (action === "save-thesis-status") {
+        const select = $(`[data-status-for="${id}"]`);
+        try {
+          await request(`/api/theses/${id}`, { method: "PATCH", body: JSON.stringify({ status: select.value }) });
+          toast("论点状态已更新");
+          await loadAll();
+        } catch (error) {
+          toast(error.message, true);
+        }
+      }
+    });
+
+    $("#drawer").addEventListener("click", event => {
+      if (event.target === $("#drawer")) $("#drawer").close();
+    });
+
+    $("#drawer").addEventListener("submit", async event => {
+      const form = event.target.closest("form[data-endpoint]");
+      if (!form) return;
+      event.preventDefault();
+      const submit = $("button[type=submit]", form);
+      const originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "保存中…";
+      const payload = Object.fromEntries(new FormData(form).entries());
+      try {
+        await request(form.dataset.endpoint, { method: "POST", body: JSON.stringify(payload) });
+        $("#drawer").close();
+        toast("已保存");
+        await loadAll();
+      } catch (error) {
+        toast(error.message, true);
+        submit.disabled = false;
+        submit.textContent = originalLabel;
+      }
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>

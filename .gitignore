@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# 本地投资数据与导出备份绝不进入公开仓库
+data/
+backups/
+exports/
+private/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+长期账本-*.json
+
+# 本地环境变量可能包含凭据
+.env
+.env.*
+!.env.example
